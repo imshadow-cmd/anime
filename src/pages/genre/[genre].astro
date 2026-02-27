@@ -1,0 +1,76 @@
+---
+export const prerender = false;
+// src/pages/genre/[genre].astro
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import AnimeCard from '../../components/AnimeCard.astro';
+import { getByGenre, DEFAULT_GENRES } from '../../lib/api.js';
+
+const { genre } = Astro.params;
+const page = Math.max(1, parseInt(Astro.url.searchParams.get('page') || '1'));
+const genreName = genre.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+let data = { list: [], pagination: {}, genre: genreName };
+try { data = await getByGenre(genre, page); } catch {}
+
+const { list, pagination } = data;
+const prevPage = page > 1 ? page - 1 : null;
+const nextPage = page < (pagination.totalPages || 1) ? page + 1 : null;
+---
+
+<BaseLayout title={`Genre ${genreName}`} description={`Daftar anime genre ${genreName} — AnimEku`}>
+
+  <div class="page-hero">
+    <div class="ph-bg"></div>
+    <div class="container ph-content">
+      <div class="ph-badge genre">🏷 Genre</div>
+      <h1 class="ph-title">{genreName}</h1>
+      <p class="ph-subtitle" style="font-family:var(--font-jp);font-size:14px;font-weight:300;color:var(--text-dim);letter-spacing:4px;margin-bottom:12px;">ジャンル</p>
+      {list.length > 0 && <p class="ph-desc">{list.length} anime tersedia</p>}
+    </div>
+  </div>
+
+  <div class="container">
+    <!-- Genre Nav -->
+    <div class="genre-nav">
+      {DEFAULT_GENRES.map(g => (
+        <a
+          href={`/genre/${g.toLowerCase().replace(/ /g, '-')}`}
+          class={`genre-pill ${g.toLowerCase().replace(/ /g, '-') === genre ? 'active' : ''}`}
+        >
+          {g}
+        </a>
+      ))}
+    </div>
+
+    {list.length > 0
+      ? <div class="anime-grid fade-up" style="margin-top:32px;">{list.map(a => <AnimeCard anime={a} />)}</div>
+      : <div class="empty-state" style="padding:80px 0;"><span class="emoji">😢</span><h3>Belum ada anime untuk genre ini</h3></div>
+    }
+
+    <div class="page-nav">
+      {prevPage
+        ? <a href={`/genre/${genre}?page=${prevPage}`} class="btn btn-md btn-ghost">‹ Sebelumnya</a>
+        : <button class="btn btn-md btn-outline" disabled>‹ Sebelumnya</button>
+      }
+      {(list.length > 0 || page > 1) && (
+        <div class="page-info">Halaman {page}</div>
+      )}
+      {nextPage
+        ? <a href={`/genre/${genre}?page=${nextPage}`} class="btn btn-md btn-primary">Berikutnya ›</a>
+        : <button class="btn btn-md btn-outline" disabled>Berikutnya ›</button>
+      }
+    </div>
+  </div>
+
+</BaseLayout>
+
+<style>
+.page-hero { position: relative; min-height: 260px; display: flex; align-items: flex-end; overflow: hidden; }
+.ph-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(0,212,255,0.10) 0%, transparent 60%); }
+.ph-bg::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 100px; background: linear-gradient(to top, var(--bg-void), transparent); }
+.ph-content { position: relative; z-index: 1; padding-top: 100px; padding-bottom: 48px; }
+.ph-badge.genre { display: inline-flex; align-items: center; gap: 8px; background: rgba(0,212,255,0.1); border: 1px solid rgba(0,212,255,0.2); border-radius: 20px; padding: 5px 14px; font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--neon-blue); margin-bottom: 14px; }
+.ph-title { font-family: var(--font-display); font-size: clamp(28px,5vw,48px); letter-spacing: 3px; margin-bottom: 4px; }
+.ph-desc { font-family: var(--font-jp); font-size: 14px; font-weight: 300; color: var(--text-muted); }
+.genre-nav { display: flex; gap: 8px; flex-wrap: wrap; padding: 28px 0 0; }
+</style>

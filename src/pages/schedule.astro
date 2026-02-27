@@ -1,0 +1,352 @@
+---
+export const prerender = false;
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getJikanSchedule } from '../lib/api.js';
+
+const DAYS = [
+  { key: 'monday',    label: 'Senin',   jp: '月' },
+  { key: 'tuesday',   label: 'Selasa',  jp: '火' },
+  { key: 'wednesday', label: 'Rabu',    jp: '水' },
+  { key: 'thursday',  label: 'Kamis',   jp: '木' },
+  { key: 'friday',    label: "Jum'at",  jp: '金' },
+  { key: 'saturday',  label: 'Sabtu',   jp: '土' },
+  { key: 'sunday',    label: 'Minggu',  jp: '日' },
+];
+
+// Hari yang dipilih dari query param, default ke hari ini
+const jsDayIndex = new Date().getDay(); // 0=Sun
+const todayKey = DAYS[jsDayIndex === 0 ? 6 : jsDayIndex - 1].key;
+const activeDay = Astro.url.searchParams.get('day') || todayKey;
+const activeDayData = DAYS.find(d => d.key === activeDay) || DAYS[0];
+
+// Fetch jadwal hari yang dipilih dari Jikan
+let schedule = [];
+try {
+  schedule = await getJikanSchedule(activeDay);
+} catch (e) {
+  console.error('Schedule error:', e);
+}
+---
+
+<BaseLayout title="Jadwal Rilis Anime" description="Jadwal tayang anime mingguan dari MyAnimeList">
+
+<div class="sched-root">
+
+  <!-- Hero -->
+  <div class="sched-hero">
+    <div class="sched-hero-bg"></div>
+    <div class="container sched-hero-content">
+      <div class="sched-hero-badge">📅 Jadwal Tayang</div>
+      <h1 class="sched-hero-title">Jadwal Rilis Anime</h1>
+      <p class="sched-hero-sub">アニメ放映スケジュール</p>
+      <p class="sched-hero-desc">Jadwal tayang anime dari MyAnimeList — diperbarui real-time</p>
+    </div>
+  </div>
+
+  <div class="container sched-body">
+
+    <!-- Day Tabs -->
+    <div class="day-tabs">
+      {DAYS.map(d => (
+        <a
+          href={`/schedule?day=${d.key}`}
+          class={`day-tab ${d.key === activeDay ? 'active' : ''}`}
+        >
+          <span class="day-jp">{d.jp}</span>
+          <span class="day-label">{d.label}</span>
+          {d.key === todayKey && <span class="day-today">Hari Ini</span>}
+        </a>
+      ))}
+    </div>
+
+    <!-- Header hari aktif -->
+    <div class="sched-header">
+      <div class="sched-day-info">
+        <span class="sched-day-jp">{activeDayData.jp}</span>
+        <div>
+          <h2 class="sched-day-title">{activeDayData.label}</h2>
+          <p class="sched-day-count">{schedule.length} anime tayang hari ini</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grid anime -->
+    {schedule.length > 0 ? (
+      <div class="sched-grid">
+        {schedule.map((a, i) => (
+          <div class="sched-card">
+            <div class="sched-card-num">{String(i + 1).padStart(2, '0')}</div>
+            <div class="sched-card-img-wrap">
+              <img
+                src={a.image}
+                alt={a.title}
+                class="sched-card-img"
+                loading="lazy"
+                onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22100%22 height=%22140%22%3E%3Crect fill=%22%23111%22 width=%22100%22 height=%22140%22/%3E%3C/svg%3E'"
+              />
+              {a.score && (
+                <div class="sched-card-score">⭐ {Number(a.score).toFixed(1)}</div>
+              )}
+            </div>
+            <div class="sched-card-body">
+              <h3 class="sched-card-title">{a.title}</h3>
+              {a.titleEnglish && a.titleEnglish !== a.title && (
+                <p class="sched-card-en">{a.titleEnglish}</p>
+              )}
+              <div class="sched-card-meta">
+                {a.broadcast && (
+                  <span class="sched-meta-item">🕐 {a.broadcast}</span>
+                )}
+                {a.episodes && (
+                  <span class="sched-meta-item">📺 {a.episodes} Ep</span>
+                )}
+                {a.type && (
+                  <span class="sched-meta-item">📌 {a.type}</span>
+                )}
+                {a.source && (
+                  <span class="sched-meta-item">📖 {a.source}</span>
+                )}
+              </div>
+              {a.genres.length > 0 && (
+                <div class="sched-genres">
+                  {a.genres.slice(0, 3).map(g => (
+                    <span class="sched-genre">{g}</span>
+                  ))}
+                </div>
+              )}
+              {a.synopsis && (
+                <p class="sched-synopsis">{a.synopsis}</p>
+              )}
+              <div class="sched-card-actions">
+                <a
+                  href={`https://myanimelist.net/anime/${a.mal_id}`}
+                  target="_blank"
+                  rel="noopener"
+                  class="btn btn-sm btn-outline"
+                >
+                  MAL →
+                </a>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div class="sched-empty">
+        <span class="empty-emoji">📭</span>
+        <h3>Tidak ada data jadwal</h3>
+        <p>Coba pilih hari lain atau refresh halaman</p>
+      </div>
+    )}
+
+  </div>
+</div>
+
+<style>
+.sched-root { min-height: 100vh; }
+
+/* Hero */
+.sched-hero {
+  position: relative;
+  min-height: 260px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.sched-hero-bg {
+  position: absolute; inset: 0;
+  background:
+    radial-gradient(ellipse at 30% 0%, rgba(255,215,0,0.1) 0%, transparent 55%),
+    radial-gradient(ellipse at 70% 50%, rgba(230,57,70,0.08) 0%, transparent 50%);
+}
+.sched-hero-bg::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 0; right: 0; height: 80px;
+  background: linear-gradient(to top, var(--bg-void), transparent);
+}
+.sched-hero-content {
+  position: relative; z-index: 1;
+  padding-top: 80px; padding-bottom: 40px;
+}
+.sched-hero-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: rgba(255,215,0,0.1);
+  border: 1px solid rgba(255,215,0,0.25);
+  border-radius: 20px; padding: 5px 14px;
+  font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase;
+  color: #ffd700; margin-bottom: 12px;
+}
+.sched-hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(26px, 5vw, 48px);
+  font-weight: 900; letter-spacing: 3px;
+  margin-bottom: 4px;
+}
+.sched-hero-sub {
+  font-family: var(--font-jp);
+  font-size: 13px; font-weight: 300;
+  color: var(--text-dim); letter-spacing: 6px; margin-bottom: 8px;
+}
+.sched-hero-desc {
+  font-size: 14px; color: var(--text-muted);
+}
+
+/* Body */
+.sched-body { padding: 32px 0 64px; }
+
+/* Day Tabs */
+.day-tabs {
+  display: flex; gap: 6px; flex-wrap: wrap;
+  margin-bottom: 32px;
+  padding: 4px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 14px;
+}
+.day-tab {
+  flex: 1; min-width: 80px;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 8px;
+  border-radius: 10px;
+  text-decoration: none;
+  transition: all 0.2s;
+  position: relative;
+  color: var(--text-dim);
+}
+.day-tab:hover { background: rgba(255,255,255,0.05); color: #fff; }
+.day-tab.active {
+  background: rgba(230,57,70,0.18);
+  border: 1px solid rgba(230,57,70,0.4);
+  color: #fff;
+}
+.day-jp    { font-family: var(--font-jp); font-size: 18px; font-weight: 700; }
+.day-label { font-size: 11px; font-weight: 600; }
+.day-today {
+  position: absolute; top: -6px; right: -4px;
+  font-size: 9px; font-weight: 800; letter-spacing: 0.5px;
+  background: var(--red); color: #fff;
+  padding: 2px 6px; border-radius: 10px;
+}
+
+/* Active day header */
+.sched-header { margin-bottom: 24px; }
+.sched-day-info { display: flex; align-items: center; gap: 16px; }
+.sched-day-jp {
+  font-family: var(--font-jp);
+  font-size: 64px; font-weight: 900;
+  color: var(--red); opacity: 0.3;
+  line-height: 1;
+}
+.sched-day-title {
+  font-family: var(--font-display);
+  font-size: 28px; font-weight: 900; letter-spacing: 2px;
+}
+.sched-day-count { font-size: 13px; color: var(--text-dim); margin-top: 4px; }
+
+/* Schedule Grid */
+.sched-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sched-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  background: rgba(255,255,255,0.03);
+  border: 1px solid rgba(255,255,255,0.07);
+  border-radius: 12px;
+  padding: 16px;
+  transition: border-color 0.2s, background 0.2s;
+  position: relative;
+}
+.sched-card:hover {
+  border-color: rgba(230,57,70,0.4);
+  background: rgba(230,57,70,0.04);
+}
+
+.sched-card-num {
+  font-family: var(--font-tech);
+  font-size: 22px; font-weight: 900;
+  color: var(--red); opacity: 0.25;
+  min-width: 36px; text-align: right;
+  padding-top: 2px;
+}
+
+.sched-card-img-wrap {
+  position: relative; flex-shrink: 0;
+}
+.sched-card-img {
+  width: 72px; height: 100px;
+  object-fit: cover; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.sched-card-score {
+  position: absolute; bottom: 4px; left: 0; right: 0;
+  text-align: center;
+  background: rgba(0,0,0,0.8);
+  font-size: 10px; font-weight: 700;
+  color: #ffd700; padding: 2px 0;
+  border-radius: 0 0 8px 8px;
+}
+
+.sched-card-body { flex: 1; min-width: 0; }
+.sched-card-title {
+  font-size: 15px; font-weight: 700;
+  color: #fff; margin-bottom: 2px;
+  line-height: 1.3;
+}
+.sched-card-en {
+  font-size: 12px; color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.sched-card-meta {
+  display: flex; flex-wrap: wrap; gap: 10px;
+  margin-bottom: 8px;
+}
+.sched-meta-item {
+  font-size: 11px; color: var(--text-muted);
+}
+.sched-genres {
+  display: flex; flex-wrap: wrap; gap: 4px;
+  margin-bottom: 8px;
+}
+.sched-genre {
+  font-size: 10px; font-weight: 600;
+  padding: 2px 8px; border-radius: 20px;
+  background: rgba(230,57,70,0.12);
+  border: 1px solid rgba(230,57,70,0.25);
+  color: #e63946;
+}
+.sched-synopsis {
+  font-size: 12px; color: var(--text-dim);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+.sched-card-actions { display: flex; gap: 8px; }
+
+/* Empty state */
+.sched-empty {
+  text-align: center; padding: 80px 20px;
+  color: var(--text-dim);
+}
+.empty-emoji { font-size: 48px; display: block; margin-bottom: 16px; }
+.sched-empty h3 { font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 8px; }
+.sched-empty p  { font-size: 14px; }
+
+@media (max-width: 600px) {
+  .day-jp  { font-size: 16px; }
+  .day-label { font-size: 9px; }
+  .sched-card-num { display: none; }
+  .sched-card-img { width: 56px; height: 78px; }
+  .sched-card-title { font-size: 13px; }
+}
+</style>
+
+</BaseLayout>

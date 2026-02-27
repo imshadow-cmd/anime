@@ -1,0 +1,756 @@
+---
+// src/components/VideoPlayer.astro
+const { anime, episode, episodes = [], episodeIndex = 0 } = Astro.props;
+import { RESOLUTIONS } from '../lib/api.js';
+---
+
+<div class="vp-root">
+  <!-- Back + Breadcrumb -->
+  <div class="vp-breadcrumb">
+    <a href={`/anime/${anime.slug}`} class="btn btn-sm btn-outline">← Kembali</a>
+    <span class="bc-sep">›</span>
+    <a href={`/anime/${anime.slug}`} class="bc-title">{anime.title}</a>
+    <span class="bc-sep">›</span>
+    <span class="bc-current">Episode {episode.number}</span>
+  </div>
+
+  <!-- Main layout: Player + Sidebar -->
+  <div class="vp-layout">
+
+    <!-- ── LEFT: Player Section ── -->
+    <div class="vp-main">
+
+      <!-- Episode Title -->
+      <div class="vp-ep-header">
+        <h1 class="vp-anime-title">{anime.title}</h1>
+        <p class="vp-ep-label" id="vpEpLabel">
+          Episode {episode.number} — {episode.title}
+        </p>
+      </div>
+
+      <!-- Player Frame -->
+      <div class="vp-player-wrap" id="vpPlayerWrap">
+        <video
+          id="vpVideo"
+          controls
+          autoplay
+          style="width:100%;height:100%;display:block;"
+          title={`${anime.title} Episode ${episode.number}`}
+        >
+          <source id="vpVideoSrc" src="" type="video/mp4" />
+          Browser Anda tidak mendukung pemutar video.
+        </video>
+
+        <!-- Loading overlay -->
+        <div class="vp-player-loading" id="vpLoading">
+          <div class="vp-loading-inner">
+            <div class="vp-load-spinner"></div>
+            <p class="vp-load-text">読み込み中...</p>
+            <p class="vp-load-ep">Episode {episode.number}</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Control Bar ── -->
+      <div class="vp-controls">
+        <!-- Row 1: Prev / Next -->
+        <div class="vp-ctrl-row">
+          <button
+            class="btn btn-sm btn-ghost vp-nav-btn"
+            id="btnPrevEp"
+            onclick="vpPrevEp()"
+            disabled={episodeIndex === 0}
+          >
+            ‹ Ep Sebelumnya
+          </button>
+
+          <div class="vp-ep-counter">
+            <span class="vp-ep-num" id="vpEpNum">{episode.number}</span>
+            <span class="vp-ep-total">/ {episodes.length}</span>
+          </div>
+
+          <button
+            class="btn btn-sm btn-primary vp-nav-btn"
+            id="btnNextEp"
+            onclick="vpNextEp()"
+            disabled={episodeIndex >= episodes.length - 1}
+          >
+            Ep Berikutnya ›
+          </button>
+        </div>
+
+        <!-- Row 2: Resolution / Servers / Download -->
+        <div class="vp-ctrl-row vp-ctrl-secondary">
+          <!-- Resolution -->
+          <div class="vp-select-wrap">
+            <span class="vp-ctrl-label">🎬</span>
+            <select class="vp-select" id="vpResolution" onchange="vpChangeRes()">
+              {RESOLUTIONS.map(r => (
+                <option value={r.value} selected={r.value === '720'}>{r.label}</option>
+              ))}
+            </select>
+          </div>
+
+          <!-- Servers -->
+          <div class="vp-servers" id="vpServers">
+            <span class="vp-ctrl-label">🖥 Server:</span>
+            <div class="vp-server-btns" id="vpServerBtns">
+              <button class="btn btn-sm btn-outline active" onclick="vpSetServer(this, 0)">Server 1</button>
+            </div>
+          </div>
+
+          <!-- Download -->
+          <button class="btn btn-sm btn-download" id="btnDownload" onclick="vpDownload()">
+            ⬇ Download
+          </button>
+        </div>
+      </div>
+
+      <!-- Anime Info Row -->
+      <div class="vp-anime-row">
+        <div class="vp-anime-thumb">
+          <img src={anime.image} alt={anime.title} />
+        </div>
+        <div class="vp-anime-info">
+          <h2 class="vp-info-title">{anime.title}</h2>
+          <div class="vp-info-meta">
+            <span>{anime.type || 'TV'}</span>
+            <span>·</span>
+            <span>{anime.episodes || '?'} Episode</span>
+            <span>·</span>
+            <span class={`vp-status ${anime.status?.toLowerCase().includes('ongoing') ? 'ongoing' : 'complete'}`}>
+              {anime.status?.toLowerCase().includes('ongoing') ? '🟢' : '🔵'} {anime.status || ''}
+            </span>
+          </div>
+          <div class="vp-info-score">
+            {anime.score && <span class="vp-score">⭐ {anime.score}</span>}
+            <div class="vp-info-genres">
+              {anime.genres?.slice(0, 4).map(g => (
+                <span class="vp-genre">{typeof g === 'object' ? g.name : g}</span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- ── RIGHT: Episode Sidebar ── -->
+    <aside class="vp-sidebar">
+      <div class="vp-sidebar-header">
+        <h3 class="vp-sidebar-title">Daftar Episode</h3>
+        <span class="vp-sidebar-count">{episodes.length} Ep</span>
+      </div>
+
+      <!-- Search episodes -->
+      <div class="vp-ep-search">
+        <input
+          type="text"
+          id="epSearchInput"
+          placeholder="Cari episode..."
+          oninput="filterEpisodes(this.value)"
+        />
+      </div>
+
+      <!-- Episode list -->
+      <div class="vp-ep-list" id="vpEpList">
+        {episodes.map((ep, i) => (
+          <div
+            class={`vp-ep-item ${i === episodeIndex ? 'active' : ''}`}
+            data-idx={i}
+            data-slug={ep.slug}
+            data-ep-num={ep.number}
+            onclick={`vpPlayEpisode(${i})`}
+          >
+            <div class="vp-ep-num-badge">
+              {i === episodeIndex
+                ? <span class="ep-playing">▶</span>
+                : <span>{String(ep.number).padStart(2, '0')}</span>
+              }
+            </div>
+            <div class="vp-ep-thumb-wrap">
+              <img
+                src={ep.thumbnail || anime.image}
+                alt={ep.title}
+                loading="lazy"
+                class="vp-ep-thumb"
+              />
+              {i === episodeIndex && <div class="ep-thumb-playing"></div>}
+            </div>
+            <div class="vp-ep-info">
+              <div class="vp-ep-title">{ep.title}</div>
+              <div class="vp-ep-meta">
+                <span class="badge badge-sub" style="font-size:9px">Sub</span>
+                <span style="color:var(--text-dim);font-size:10px">{ep.duration || '24 min'}</span>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </aside>
+
+  </div>
+</div>
+
+<script define:vars={{ anime, episode, episodes, episodeIndex, API_BASE: 'https://www.sankavollerei.com/anime/oploverz' }}>
+  let currentIdx = episodeIndex;
+  let currentSources = [];
+  let currentDownloads = [];
+
+  const vpVideo    = document.getElementById('vpVideo');
+  const vpLoading   = document.getElementById('vpLoading');
+  const vpEpLabel   = document.getElementById('vpEpLabel');
+  const vpEpNum     = document.getElementById('vpEpNum');
+  const btnPrevEp   = document.getElementById('btnPrevEp');
+  const btnNextEp   = document.getElementById('btnNextEp');
+  const vpServerBtns = document.getElementById('vpServerBtns');
+  const vpEpList    = document.getElementById('vpEpList');
+
+  // ── Load episode sources ──────────────────────────────────
+  async function loadEpisode(idx) {
+    if (!episodes[idx]) return;
+    currentIdx = idx;
+    const ep = episodes[idx];
+
+    // Update UI labels
+    vpEpLabel.textContent = `Episode ${ep.number} — ${ep.title}`;
+    vpEpNum.textContent   = ep.number;
+
+    // Show loading
+    showLoading(true);
+
+    // Highlight sidebar
+    document.querySelectorAll('.vp-ep-item').forEach((el, i) => {
+      el.classList.toggle('active', i === idx);
+      const badge = el.querySelector('.vp-ep-num-badge span, .vp-ep-num-badge .ep-playing');
+      if (badge) badge.textContent = i === idx ? '▶' : String(episodes[i].number).padStart(2, '0');
+    });
+
+    // Scroll to active
+    const activeEl = document.querySelector('.vp-ep-item.active');
+    if (activeEl) activeEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    // Prev/Next state
+    btnPrevEp.disabled = idx === 0;
+    btnNextEp.disabled = idx >= episodes.length - 1;
+
+    // Fetch via proxy lokal — hindari CORS
+    // GET /api/episode/{slug} → server fetch sansekai /getvideo → return streams
+    try {
+      const res = await fetch(`/api/episode/${ep.slug}`);
+      if (!res.ok) throw new Error(`Proxy error: ${res.status}`);
+      const json = await res.json();
+
+      // sansekai: streams = [{name: '480p', url: 'https://...mp4'}]
+      const sources = Array.isArray(json?.streams) ? json.streams.filter(s => s.url) : [];
+
+      currentSources   = sources;
+      currentDownloads = [];
+
+      renderServers(sources, 0);
+
+      const firstUrl = sources[0]?.url || '';
+      if (!firstUrl) {
+        showLoading(false);
+        showToast('⚠️ Tidak ada server tersedia untuk episode ini', 'error');
+        return;
+      }
+      setVideo(firstUrl);
+
+    } catch (err) {
+      console.error('[Player] Error loading sources:', err);
+      showLoading(false);
+      showToast('⚠️ Gagal memuat video: ' + err.message, 'error');
+    }
+
+    // Update URL without reload
+    const newUrl = `/watch/${anime.slug}/${ep.slug}`;
+    history.replaceState({}, '', newUrl);
+  }
+
+  function setVideo(src) {
+    if (!src) {
+      showLoading(false);
+      return;
+    }
+    const video  = document.getElementById('vpVideo');
+    const source = document.getElementById('vpVideoSrc');
+    if (video && source) {
+      source.src = src;
+      video.load();
+      video.play().catch(() => {});
+    }
+    showLoading(false);
+  }
+
+  function showLoading(v) {
+    vpLoading.style.display = v ? 'flex' : 'none';
+  }
+
+  function renderServers(sources, activeIdx) {
+    if (!sources.length) {
+      vpServerBtns.innerHTML = '<button class="btn btn-sm btn-outline active">Default</button>';
+      return;
+    }
+    vpServerBtns.innerHTML = sources.slice(0, 6).map((s, i) => {
+      const name = s.server || s.name || s.quality || `Server ${i + 1}`;
+      return `<button class="btn btn-sm btn-outline ${i === activeIdx ? 'active' : ''}" onclick="vpSetServer(this, ${i})">${name}</button>`;
+    }).join('');
+  }
+
+  // ── Public controls ───────────────────────────────────────
+  window.vpPrevEp = () => { if (currentIdx > 0) loadEpisode(currentIdx - 1); };
+  window.vpNextEp = () => { if (currentIdx < episodes.length - 1) loadEpisode(currentIdx + 1); };
+
+  window.vpPlayEpisode = (idx) => loadEpisode(idx);
+
+  window.vpSetServer = (btn, idx) => {
+    const src = currentSources[idx];
+    if (!src) return;
+    const url = src.url || src.src || src.file || '';
+    if (url) { showLoading(true); setVideo(url); }
+    document.querySelectorAll('#vpServerBtns .btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+    showToast(`🖥 Beralih ke ${src.server || src.name || `Server ${idx+1}`}`, 'info');
+  };
+
+  window.vpChangeRes = () => {
+    const res = document.getElementById('vpResolution').value;
+    // Find matching source by quality
+    const match = currentSources.find(s =>
+      String(s.quality || s.res || s.resolution || '').includes(res)
+    );
+    if (match) {
+      const url = match.url || match.src || match.file || '';
+      if (url) { showLoading(true); setVideo(url); }
+    }
+    showToast(`🎬 Resolusi: ${res}p`, 'info');
+  };
+
+  window.vpDownload = async () => {
+    if (currentDownloads.length) {
+      const link = currentDownloads[0]?.url || currentDownloads[0]?.link || '';
+      if (link) { window.open(link, '_blank'); return; }
+    }
+    // Fetch download links
+    try {
+      const ep = episodes[currentIdx];
+      const res = await fetch(`/api/batch/${anime.slug}`);
+      const json = await res.json();
+      const links = json?.data || json?.download || json?.result || [];
+      if (Array.isArray(links) && links.length) {
+        const url = links[0]?.url || links[0]?.link || '';
+        if (url) { window.open(url, '_blank'); showToast('✅ Download dimulai!', 'success'); return; }
+      }
+    } catch {}
+    showToast('❌ Link download tidak tersedia', 'error');
+  };
+
+  // ── Episode filter ────────────────────────────────────────
+  window.filterEpisodes = (q) => {
+    const items = document.querySelectorAll('.vp-ep-item');
+    items.forEach(el => {
+      const title = el.querySelector('.vp-ep-title')?.textContent?.toLowerCase() || '';
+      const num   = String(el.dataset.epNum || '');
+      el.style.display = (!q || title.includes(q.toLowerCase()) || num.includes(q)) ? '' : 'none';
+    });
+  };
+
+  // ── Keyboard shortcuts ────────────────────────────────────
+  document.addEventListener('keydown', (e) => {
+    if (['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)) return;
+    if (e.key === 'ArrowLeft'  && e.altKey) window.vpPrevEp();
+    if (e.key === 'ArrowRight' && e.altKey) window.vpNextEp();
+  });
+
+  // ── Init: load current episode ────────────────────────────
+  loadEpisode(episodeIndex);
+</script>
+
+<style>
+/* Root */
+.vp-root { padding: 24px 40px 60px; max-width: 1600px; margin: 0 auto; }
+
+/* Breadcrumb */
+.vp-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+  font-size: 13px;
+}
+.bc-sep { color: var(--text-dim); }
+.bc-title { color: var(--text-muted); transition: var(--t); }
+.bc-title:hover { color: var(--red); }
+.bc-current { color: var(--text-white); font-weight: 700; }
+
+/* Layout */
+.vp-layout {
+  display: grid;
+  grid-template-columns: 1fr 360px;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .vp-layout { grid-template-columns: 1fr; }
+  .vp-root { padding: 16px; }
+}
+
+/* Player */
+.vp-ep-header { margin-bottom: 14px; }
+.vp-anime-title {
+  font-family: var(--font-jp);
+  font-size: 20px;
+  font-weight: 900;
+  margin-bottom: 4px;
+  color: var(--text-white);
+}
+.vp-ep-label { font-size: 13px; color: var(--text-muted); font-weight: 600; letter-spacing: 0.5px; }
+
+.vp-player-wrap {
+  position: relative;
+  aspect-ratio: 16/9;
+  background: #000;
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.7);
+}
+
+.vp-player-wrap video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.vp-player-loading {
+  position: absolute;
+  inset: 0;
+  background: rgba(4,4,10,0.9);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10;
+  border-radius: var(--radius-lg);
+}
+
+.vp-loading-inner { text-align: center; }
+
+.vp-load-spinner {
+  width: 44px; height: 44px;
+  border: 3px solid rgba(255,255,255,0.1);
+  border-top-color: var(--red);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  margin: 0 auto 12px;
+}
+
+.vp-load-text {
+  font-family: var(--font-jp);
+  font-size: 14px;
+  color: var(--text-muted);
+  letter-spacing: 3px;
+  font-weight: 300;
+  margin-bottom: 4px;
+}
+
+.vp-load-ep { font-size: 12px; color: var(--text-dim); font-weight: 600; }
+
+/* Controls */
+.vp-controls {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px 20px;
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.vp-ctrl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.vp-ctrl-secondary { justify-content: space-between; }
+
+.vp-ep-counter {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex: 1;
+  justify-content: center;
+}
+
+.vp-ep-num {
+  font-family: var(--font-tech);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--red);
+}
+
+.vp-ep-total {
+  font-size: 13px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+.vp-select-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vp-ctrl-label {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.vp-select {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 7px 30px 7px 12px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235a5a7a' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  letter-spacing: 0.5px;
+  transition: var(--t);
+}
+
+.vp-select:hover { border-color: var(--red); color: var(--text-white); }
+.vp-select option { background: var(--bg-card); color: var(--text-white); }
+
+.vp-servers {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vp-server-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.btn-download {
+  background: rgba(0, 212, 255, 0.1);
+  border: 1px solid rgba(0, 212, 255, 0.25);
+  color: var(--neon-blue);
+  font-size: 12px;
+  padding: 7px 16px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: var(--t);
+  font-family: var(--font-ui);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+}
+
+.btn-download:hover {
+  background: var(--neon-blue);
+  color: #000;
+}
+
+@media (max-width: 640px) {
+  .vp-ctrl-secondary { flex-direction: column; align-items: flex-start; }
+}
+
+/* Anime info row */
+.vp-anime-row {
+  display: flex;
+  gap: 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 16px;
+  margin-top: 16px;
+  align-items: flex-start;
+}
+
+.vp-anime-thumb {
+  width: 76px;
+  height: 108px;
+  border-radius: var(--radius);
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+}
+
+.vp-anime-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.vp-info-title {
+  font-family: var(--font-jp);
+  font-size: 16px;
+  font-weight: 900;
+  margin-bottom: 6px;
+  color: var(--text-white);
+}
+
+.vp-info-meta {
+  display: flex;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-dim);
+  font-weight: 600;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.vp-status.ongoing { color: var(--neon-green); }
+.vp-status.complete { color: var(--neon-blue); }
+
+.vp-info-score { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.vp-score {
+  font-family: var(--font-tech);
+  font-size: 14px;
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.vp-info-genres { display: flex; gap: 6px; flex-wrap: wrap; }
+
+.vp-genre {
+  padding: 3px 10px;
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  font-size: 10px;
+  color: var(--text-dim);
+  font-weight: 600;
+}
+
+/* Sidebar */
+.vp-sidebar {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 120px);
+  position: sticky;
+  top: 84px;
+}
+
+.vp-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.vp-sidebar-title {
+  font-family: var(--font-display);
+  font-size: 13px;
+  letter-spacing: 1.5px;
+  color: var(--text-white);
+}
+
+.vp-sidebar-count { font-size: 12px; color: var(--text-dim); font-weight: 600; }
+
+.vp-ep-search {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.vp-ep-search input {
+  width: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+  font-family: var(--font-ui);
+  font-size: 12px;
+  color: var(--text-white);
+  outline: none;
+  transition: var(--t);
+}
+
+.vp-ep-search input:focus { border-color: var(--red); }
+.vp-ep-search input::placeholder { color: var(--text-dim); }
+
+.vp-ep-list {
+  overflow-y: auto;
+  flex: 1;
+}
+
+.vp-ep-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background var(--t);
+  position: relative;
+}
+
+.vp-ep-item:last-child { border-bottom: none; }
+.vp-ep-item:hover { background: rgba(255,255,255,0.03); }
+
+.vp-ep-item.active {
+  background: rgba(230, 57, 70, 0.08);
+  border-left: 3px solid var(--red);
+}
+
+.vp-ep-num-badge {
+  font-family: var(--font-display);
+  font-size: 12px;
+  color: var(--text-dim);
+  min-width: 26px;
+  text-align: center;
+}
+
+.vp-ep-item.active .vp-ep-num-badge { color: var(--red); }
+
+.ep-playing { color: var(--red); animation: pulse 1s infinite; }
+
+.vp-ep-thumb-wrap {
+  width: 60px; height: 40px;
+  border-radius: 5px;
+  overflow: hidden;
+  flex-shrink: 0;
+  position: relative;
+  background: var(--bg-surface);
+}
+
+.vp-ep-thumb { width: 100%; height: 100%; object-fit: cover; }
+
+.ep-thumb-playing {
+  position: absolute;
+  inset: 0;
+  background: rgba(230,57,70,0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vp-ep-info { flex: 1; min-width: 0; }
+
+.vp-ep-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+
+.vp-ep-meta { display: flex; align-items: center; gap: 6px; }
+</style>

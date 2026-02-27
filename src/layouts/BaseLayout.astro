@@ -1,0 +1,579 @@
+---
+// src/layouts/BaseLayout.astro
+const { title = 'AnimEku', description = 'Nonton anime subtitle Indonesia terlengkap', image = '/og.png' } = Astro.props;
+---
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content={description} />
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:image" content={image} />
+  <meta name="theme-color" content="#e63946" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <title>{title} | AnimEku アニメク</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&family=Zen+Dots&family=Rajdhani:wght@300;400;500;600;700&family=Orbitron:wght@400;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles/global.css" />
+</head>
+<body>
+
+  <!-- ──────────── NAVBAR ──────────── -->
+  <header class="navbar" id="navbar">
+    <div class="navbar-inner">
+
+      <!-- Logo -->
+      <a href="/" class="nav-logo">
+        <span class="logo-jp">ア</span>
+        <div class="logo-text">
+          <span class="logo-main">AnimEku</span>
+          <span class="logo-sub">アニメク</span>
+        </div>
+      </a>
+
+      <!-- Desktop Nav Links -->
+      <nav class="nav-links" id="navLinks">
+        <a href="/"            class="nav-link" data-page="home">🏠 Beranda</a>
+        <a href="/ongoing"     class="nav-link" data-page="ongoing">📡 Ongoing</a>
+        <a href="/complete"    class="nav-link" data-page="complete">✅ Complete</a>
+        <a href="/movie"       class="nav-link" data-page="movie">🎬 Movie</a>
+        <a href="/genre"       class="nav-link" data-page="genre">🏷 Genre</a>
+        <a href="/schedule"    class="nav-link" data-page="schedule">📅 Jadwal</a>
+      </nav>
+
+      <!-- Right Side -->
+      <div class="nav-right">
+        <!-- Search -->
+        <div class="nav-search" id="navSearch">
+          <button class="search-toggle btn-icon" id="searchToggle" aria-label="Search">🔍</button>
+          <div class="search-box" id="searchBox">
+            <span class="search-icon">🔍</span>
+            <input
+              type="text"
+              id="searchInput"
+              placeholder="Cari anime..."
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <kbd class="search-kbd">Enter</kbd>
+          </div>
+          <div class="search-dropdown" id="searchDropdown"></div>
+        </div>
+
+        <!-- Mobile Menu Toggle -->
+        <button class="menu-toggle btn-icon hide-md-up" id="menuToggle" aria-label="Menu">☰</button>
+      </div>
+    </div>
+
+    <!-- Mobile Menu -->
+    <div class="mobile-menu" id="mobileMenu">
+      <a href="/"         class="mobile-link">🏠 Beranda</a>
+      <a href="/ongoing"  class="mobile-link">📡 Ongoing</a>
+      <a href="/complete" class="mobile-link">✅ Complete</a>
+      <a href="/movie"    class="mobile-link">🎬 Movie</a>
+      <a href="/genre"    class="mobile-link">🏷 Genre</a>
+      <a href="/schedule" class="mobile-link">📅 Jadwal</a>
+    </div>
+
+    <!-- Gradient line -->
+    <div class="navbar-glow"></div>
+  </header>
+
+  <!-- ──────────── MAIN CONTENT ──────────── -->
+  <main style="padding-top: var(--nav-h);">
+    <slot />
+  </main>
+
+  <!-- ──────────── FOOTER ──────────── -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">
+          <div class="footer-logo">アニメク</div>
+          <p class="footer-desc">
+            Nonton anime subtitle Indonesia terlengkap dan terbaru.<br />
+            <span style="font-family:var(--font-jp);font-size:12px;opacity:0.5;">アニメは人生だ — Anime wa jinsei da</span>
+          </p>
+        </div>
+        <div class="footer-links-group">
+          <h4 class="footer-link-title">Navigasi</h4>
+          <a href="/" class="footer-link">Beranda</a>
+          <a href="/ongoing" class="footer-link">Ongoing</a>
+          <a href="/complete" class="footer-link">Complete</a>
+          <a href="/movie" class="footer-link">Movie</a>
+          <a href="/genre" class="footer-link">Genre</a>
+        </div>
+        <div class="footer-links-group">
+          <h4 class="footer-link-title">Info</h4>
+          <span class="footer-link-text">Konten dari Sansekai API</span>
+          <span class="footer-link-text">Sub Indonesia</span>
+          <span class="footer-link-text">480p · 720p · 1080p</span>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span>© 2024 AnimEku — アニメク</span>
+        <span class="footer-heart">Dibuat dengan ❤️ untuk para wibu 🎌</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Toast Container -->
+  <div class="toast-stack" id="toastStack"></div>
+
+  <!-- ──────────── GLOBAL SCRIPTS ──────────── -->
+  <script>
+    // ── Active nav link ──
+    const currentPath = window.location.pathname;
+    document.querySelectorAll('.nav-link').forEach(link => {
+      const page = link.getAttribute('data-page');
+      const href = link.getAttribute('href');
+      if (currentPath === href || (href !== '/' && currentPath.startsWith(href))) {
+        link.classList.add('active');
+      }
+    });
+
+    // ── Navbar scroll effect ──
+    const navbar = document.getElementById('navbar');
+    window.addEventListener('scroll', () => {
+      navbar.classList.toggle('scrolled', window.scrollY > 60);
+    }, { passive: true });
+
+    // ── Mobile menu ──
+    const menuToggle = document.getElementById('menuToggle');
+    const mobileMenu = document.getElementById('mobileMenu');
+    if (menuToggle && mobileMenu) {
+      menuToggle.addEventListener('click', () => {
+        mobileMenu.classList.toggle('open');
+        menuToggle.textContent = mobileMenu.classList.contains('open') ? '✕' : '☰';
+      });
+    }
+
+    // ── Search ──
+    const searchToggle = document.getElementById('searchToggle');
+    const searchBox    = document.getElementById('searchBox');
+    const searchInput  = document.getElementById('searchInput');
+    const searchDropdown = document.getElementById('searchDropdown');
+
+    searchToggle?.addEventListener('click', () => {
+      searchBox.classList.toggle('open');
+      if (searchBox.classList.contains('open')) searchInput?.focus();
+    });
+
+    let searchTimer;
+    searchInput?.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      const q = searchInput.value.trim();
+      if (!q) { searchDropdown.innerHTML = ''; searchDropdown.classList.remove('open'); return; }
+      searchTimer = setTimeout(() => liveSearch(q), 400);
+    });
+
+    searchInput?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const q = searchInput.value.trim();
+        if (q) window.location.href = `/search?q=${encodeURIComponent(q)}`;
+      }
+      if (e.key === 'Escape') {
+        searchBox.classList.remove('open');
+        searchDropdown.classList.remove('open');
+      }
+    });
+
+    async function liveSearch(q) {
+      try {
+        const res = await fetch(`https://api.sansekai.my.id/api/anime/search/${encodeURIComponent(q)}`);
+        const json = await res.json();
+        const list = (json.data || json.anime || json.result || json.animes || []).slice(0, 6);
+
+        if (!list.length) {
+          searchDropdown.innerHTML = '<div class="sd-empty">Tidak ditemukan</div>';
+          searchDropdown.classList.add('open');
+          return;
+        }
+
+        searchDropdown.innerHTML = list.map(a => {
+          const title = a.title || a.name || '';
+          const img   = a.image || a.thumb || a.poster || '';
+          const slug  = a.slug || a.animeId || a.id || '';
+          return `
+            <a href="/anime/${slug}" class="sd-item">
+              <img src="${img}" alt="${title}" class="sd-thumb" loading="lazy" />
+              <div class="sd-info">
+                <div class="sd-title">${title}</div>
+                <div class="sd-meta">${a.type || 'TV'} · ${a.episodes || '?'} Ep</div>
+              </div>
+            </a>
+          `;
+        }).join('');
+        searchDropdown.classList.add('open');
+      } catch {}
+    }
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#navSearch')) {
+        searchDropdown.classList.remove('open');
+        searchBox.classList.remove('open');
+      }
+    });
+
+    // ── Toast system ──
+    window.showToast = function(msg, type = 'info', duration = 3500) {
+      const container = document.getElementById('toastStack');
+      const icons = { success: '✅', error: '❌', info: 'ℹ️', warn: '⚠️' };
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.innerHTML = `<span>${icons[type] || 'ℹ️'}</span><span>${msg}</span>`;
+      container.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, duration);
+    };
+  </script>
+
+</body>
+</html>
+
+<style is:global>
+/* ── Navbar ── */
+.navbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 1000;
+  height: var(--nav-h);
+  background: rgba(4, 4, 10, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transition: background var(--t), box-shadow var(--t);
+}
+
+.navbar.scrolled {
+  background: rgba(4, 4, 10, 0.97);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+}
+
+.navbar-inner {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  padding: 0 32px;
+  gap: 24px;
+}
+
+.navbar-glow {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, var(--red) 25%, var(--pink) 50%, var(--neon-blue) 75%, transparent 100%);
+  opacity: 0.45;
+}
+
+/* Logo */
+.nav-logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.logo-jp {
+  font-family: var(--font-jp);
+  font-size: 28px;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--red), var(--pink), var(--neon-blue));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  line-height: 1;
+}
+
+.logo-text { display: flex; flex-direction: column; line-height: 1; }
+
+.logo-main {
+  font-family: var(--font-display);
+  font-size: 18px;
+  letter-spacing: 3px;
+  background: linear-gradient(135deg, var(--red), var(--pink), var(--neon-blue));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.logo-sub {
+  font-family: var(--font-jp);
+  font-size: 10px;
+  font-weight: 300;
+  color: var(--text-dim);
+  letter-spacing: 4px;
+  margin-top: 3px;
+}
+
+/* Nav Links */
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1;
+}
+
+.nav-link {
+  padding: 6px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  transition: var(--t);
+  white-space: nowrap;
+  position: relative;
+}
+
+.nav-link:hover { color: var(--text-white); background: rgba(255,255,255,0.05); }
+
+.nav-link.active {
+  color: var(--text-white);
+}
+
+.nav-link.active::after {
+  content: '';
+  position: absolute;
+  bottom: -2px; left: 50%;
+  transform: translateX(-50%);
+  width: 18px; height: 2px;
+  background: var(--red);
+  border-radius: 1px;
+}
+
+/* Right Side */
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+/* Search */
+.nav-search { position: relative; }
+
+.search-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  padding: 7px 14px;
+  width: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: width var(--t), opacity var(--t);
+  position: absolute;
+  right: 44px; top: -14px;
+}
+
+.search-box.open {
+  width: 240px;
+  opacity: 1;
+}
+
+.search-box:focus-within {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px rgba(230,57,70,0.15);
+}
+
+.search-icon { font-size: 13px; flex-shrink: 0; }
+
+.search-box input {
+  background: none;
+  border: none;
+  outline: none;
+  font-family: var(--font-ui);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-white);
+  width: 100%;
+}
+
+.search-box input::placeholder { color: var(--text-dim); }
+
+.search-kbd {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 10px;
+  color: var(--text-dim);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Search Dropdown */
+.search-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 320px;
+  background: var(--bg-card2);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: var(--t);
+}
+
+.search-dropdown.open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+
+.sd-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: var(--t);
+  text-decoration: none;
+  color: inherit;
+}
+
+.sd-item:last-child { border-bottom: none; }
+.sd-item:hover { background: rgba(255,255,255,0.04); }
+
+.sd-thumb {
+  width: 42px; height: 58px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+}
+
+.sd-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-white);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.sd-meta { font-size: 11px; color: var(--text-dim); font-weight: 600; }
+
+.sd-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+/* Mobile Menu */
+.mobile-menu {
+  display: none;
+  flex-direction: column;
+  background: var(--bg-deep);
+  border-top: 1px solid var(--border);
+  padding: 8px 0;
+}
+
+.mobile-menu.open { display: flex; }
+
+.mobile-link {
+  padding: 14px 32px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  transition: var(--t);
+}
+
+.mobile-link:last-child { border-bottom: none; }
+.mobile-link:hover { color: var(--text-white); background: rgba(255,255,255,0.03); }
+
+.hide-md-up { display: none; }
+@media (max-width: 1024px) {
+  .hide-md-up { display: flex; }
+  .nav-links { display: none; }
+  .navbar-inner { padding: 0 16px; }
+}
+
+/* ── Footer ── */
+.footer {
+  background: var(--bg-deep);
+  border-top: 1px solid var(--border);
+  padding: 60px 0 32px;
+  margin-top: 80px;
+}
+
+.footer-top {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 60px;
+  margin-bottom: 48px;
+}
+
+.footer-logo {
+  font-family: var(--font-jp);
+  font-size: 36px;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--red), var(--pink), var(--neon-blue));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 12px;
+}
+
+.footer-desc {
+  font-size: 13px;
+  font-family: var(--font-jp);
+  font-weight: 300;
+  color: var(--text-muted);
+  line-height: 1.8;
+  max-width: 280px;
+}
+
+.footer-links-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.footer-link-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.footer-link {
+  font-size: 13px;
+  color: var(--text-muted);
+  transition: color var(--t);
+}
+
+.footer-link:hover { color: var(--red); }
+.footer-link-text { font-size: 13px; color: var(--text-dim); }
+
+.footer-bottom {
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: var(--text-dim);
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (max-width: 768px) {
+  .footer-top { grid-template-columns: 1fr; gap: 32px; }
+  .footer-bottom { flex-direction: column; text-align: center; }
+}
+</style>

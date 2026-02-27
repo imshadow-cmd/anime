@@ -1,0 +1,53 @@
+---
+// src/components/AnimeCard.astro
+const { anime, size = 'md' } = Astro.props;
+import { imgFallback, getStatusBadge, formatScore } from '../lib/api.js';
+
+const statusBadge = getStatusBadge(anime.status);
+const img = imgFallback(anime.image);
+const score = formatScore(anime.score);
+---
+
+<a href={`/anime/${anime.slug}`} class={`anime-card card-${size}`} title={anime.title}>
+  <div class="card-thumb">
+    <img
+      src={img}
+      alt={anime.title}
+      loading="lazy"
+      onerror="this.src='data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22280%22%3E%3Crect fill=%22%230e0e1c%22 width=%22200%22 height=%22280%22/%3E%3Ctext x=%2250%25%22 y=%2250%25%22 text-anchor=%22middle%22 fill=%22%235a5a7a%22 font-size=%2240%22 dy=%22.35em%22%3E?%3C/text%3E%3C/svg%3E'"
+    />
+    <div class="card-overlay">
+      <div class="play-circle">▶</div>
+    </div>
+    <div class="card-top-badges">
+      {anime.latestEp && (
+        <span class="badge badge-new">Ep {anime.latestEp}</span>
+      )}
+      <span class="badge badge-sub">Sub</span>
+    </div>
+    {score !== '—' && (
+      <div class="card-score">⭐ {score}</div>
+    )}
+    <div class={`card-status-bar status-${statusBadge}`}></div>
+  </div>
+  <div class="card-body">
+    <h3 class="card-title">{anime.title}</h3>
+    <div class="card-meta">
+      {anime.type && <span class="card-meta-text">{anime.type}</span>}
+      {anime.type && anime.episodes && <span class="card-dot"></span>}
+      {anime.episodes && <span class="card-ep">{anime.episodes} Ep</span>}
+    </div>
+  </div>
+</a>
+
+<style>
+.card-status-bar {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 3px;
+}
+.status-ongoing  { background: linear-gradient(90deg, #00ff88, #00d4ff); }
+.status-complete { background: linear-gradient(90deg, #b44aff, #ff2d78); }
+.status-movie    { background: linear-gradient(90deg, #ffd700, #ff6b6b); }
+.status-new      { background: linear-gradient(90deg, #e63946, #ff2d78); }
+</style>

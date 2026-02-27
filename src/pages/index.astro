@@ -1,0 +1,633 @@
+---
+export const prerender = false;
+// src/pages/index.astro
+import BaseLayout from '../layouts/BaseLayout.astro';
+import HeroSpotlight from '../components/HeroSpotlight.astro';
+import AnimeCard from '../components/AnimeCard.astro';
+import { getHome, getOngoing, getComplete, getJikanSchedule } from '../lib/api.js';
+
+let homeData   = { list: [], pagination: {} };
+let ongoingData = { list: [], pagination: {} };
+let todaySchedule = [];
+let completeData = { list: [], pagination: {} };
+
+try {
+  [homeData, ongoingData, completeData] = await Promise.all([
+    getHome(),
+    getOngoing(1),
+    getComplete(1),
+  ]);
+} catch (e) {
+  console.error('Home fetch error:', e);
+}
+
+// Jadwal hari ini dari Jikan
+try {
+  todaySchedule = await getJikanSchedule();
+} catch (e) {
+  console.error('Schedule fetch error:', e);
+}
+
+const latest  = homeData.list.slice(0, 12);
+const trending = homeData.list.slice(0, 7);
+const ongoing  = ongoingData.list;
+const complete = completeData.list.slice(0, 12);
+const topRanked = homeData.list.slice(0, 10);
+---
+
+<BaseLayout title="Beranda" description="Nonton anime subtitle Indonesia terlengkap — AnimEku アニメク">
+
+  <!-- ── HERO ── -->
+  {trending.length > 0
+    ? <HeroSpotlight animes={trending} />
+    : (
+      <div class="hero-fallback">
+        <div class="hf-inner">
+          <div class="hf-logo">アニメク</div>
+          <h1>Selamat Datang di AnimEku</h1>
+          <p>Nonton anime subtitle Indonesia terlengkap dan terbaru</p>
+          <div class="hf-btns">
+            <a href="/ongoing" class="btn btn-primary btn-lg">📡 Lihat Ongoing</a>
+            <a href="/complete" class="btn btn-ghost btn-lg">✅ Anime Selesai</a>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  <!-- ── GENRE BAR ── -->
+  <div class="container" style="padding-top:32px;">
+    <div class="genre-bar" id="genreBar">
+      <button class="genre-pill active" onclick="filterByGenre('semua', this)">Semua</button>
+      <button class="genre-pill" onclick="filterByGenre('action', this)">⚔️ Action</button>
+      <button class="genre-pill" onclick="filterByGenre('romance', this)">💕 Romance</button>
+      <button class="genre-pill" onclick="filterByGenre('isekai', this)">🌀 Isekai</button>
+      <button class="genre-pill" onclick="filterByGenre('fantasy', this)">🧙 Fantasy</button>
+      <button class="genre-pill" onclick="filterByGenre('comedy', this)">😂 Comedy</button>
+      <button class="genre-pill" onclick="filterByGenre('horror', this)">👻 Horror</button>
+      <button class="genre-pill" onclick="filterByGenre('sci-fi', this)">🚀 Sci-Fi</button>
+      <button class="genre-pill" onclick="filterByGenre('sports', this)">⚽ Sports</button>
+      <button class="genre-pill" onclick="filterByGenre('mecha', this)">🤖 Mecha</button>
+      <button class="genre-pill" onclick="filterByGenre('mystery', this)">🔍 Mystery</button>
+      <button class="genre-pill" onclick="filterByGenre('psychological', this)">🧠 Psycho</button>
+      <button class="genre-pill" onclick="filterByGenre('slice-of-life', this)">🌸 SoL</button>
+      <button class="genre-pill" onclick="filterByGenre('supernatural', this)">✨ Super</button>
+      <button class="genre-pill" onclick="filterByGenre('shounen', this)">💪 Shounen</button>
+      <button class="genre-pill" onclick="filterByGenre('shoujo', this)">🌷 Shoujo</button>
+    </div>
+  </div>
+
+  <!-- ── MAIN CONTENT GRID ── -->
+  <div class="container">
+    <div class="home-grid">
+
+      <!-- LEFT: Main content -->
+      <div class="home-main">
+
+        <!-- Latest Anime -->
+        <section class="section-sm">
+          <div class="section-header">
+            <div class="section-label">
+              <div class="section-bar"></div>
+              <div>
+                <div class="section-title">Anime Terbaru</div>
+                <span class="section-subtitle">最新アニメ</span>
+              </div>
+            </div>
+            <a href="/latest" class="view-all">Lihat Semua →</a>
+          </div>
+          <div class="anime-grid" id="latestGrid">
+            {latest.length > 0
+              ? latest.map(a => <AnimeCard anime={a} />)
+              : <div class="empty-state"><span class="emoji">📭</span><h3>Data tidak tersedia</h3></div>
+            }
+          </div>
+        </section>
+
+        <!-- BANNER -->
+        <div class="home-banner">
+          <div class="hb-bg"></div>
+          <div class="jp-watermark hb-wm">新着</div>
+          <div class="hb-content">
+            <div>
+              <h2 class="hb-title">アニメ の 世界へようこそ</h2>
+              <p class="hb-desc">Ribuan anime tersedia dengan subtitle Indonesia, update setiap hari</p>
+            </div>
+            <div class="hb-actions">
+              <a href="/ongoing" class="btn btn-primary btn-md">📡 Lihat Ongoing</a>
+              <a href="/genre" class="btn btn-ghost btn-md">🏷 Browse Genre</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ongoing Scroll -->
+        <section class="section-sm">
+          <div class="section-header">
+            <div class="section-label">
+              <div class="section-bar"></div>
+              <div>
+                <div class="section-title">Sedang Tayang</div>
+                <span class="section-subtitle">放映中</span>
+              </div>
+            </div>
+            <a href="/ongoing" class="view-all">Lihat Semua →</a>
+          </div>
+          <div class="hscroll-wrapper">
+            <button class="hscroll-btn prev" onclick="scrollTrack('ongoingTrack', -1)">‹</button>
+            <div class="hscroll-track" id="ongoingTrack">
+              {ongoing.length > 0
+                ? ongoing.map(a => (
+                  <a href={`/anime/${a.slug}`} class="hcard">
+                    <div class="hcard-thumb">
+                      <img src={a.image} alt={a.title} loading="lazy" />
+                      <div class="hcard-overlay">▶</div>
+                      <div class="hcard-badge">
+                        {a.latestEp && <span class="badge badge-new">Ep {a.latestEp}</span>}
+                      </div>
+                    </div>
+                    <div class="hcard-body">
+                      <div class="hcard-title">{a.title}</div>
+                      <div class="hcard-meta">{a.type} · {a.episodes || '?'} Ep</div>
+                    </div>
+                  </a>
+                ))
+                : <div class="empty-state"><span class="emoji">📭</span></div>
+              }
+            </div>
+            <button class="hscroll-btn next" onclick="scrollTrack('ongoingTrack', 1)">›</button>
+          </div>
+        </section>
+
+        <!-- Complete -->
+        <section class="section-sm">
+          <div class="section-header">
+            <div class="section-label">
+              <div class="section-bar"></div>
+              <div>
+                <div class="section-title">Anime Selesai</div>
+                <span class="section-subtitle">完結</span>
+              </div>
+            </div>
+            <a href="/complete" class="view-all">Lihat Semua →</a>
+          </div>
+          <div class="anime-grid">
+            {complete.length > 0
+              ? complete.map(a => <AnimeCard anime={a} />)
+              : <div class="empty-state"><span class="emoji">📭</span></div>
+            }
+          </div>
+        </section>
+
+      </div>
+
+      <!-- RIGHT: Sidebar -->
+      <aside class="home-sidebar">
+
+        <!-- Top Anime -->
+        <div class="sidebar-widget">
+          <div class="widget-header">
+            <span class="section-title" style="font-size:14px;">Top Anime</span>
+            <span class="section-subtitle">トップ</span>
+          </div>
+          <div class="top-list">
+            {topRanked.map((a, i) => (
+              <a href={`/anime/${a.slug}`} class="top-row">
+                <div class={`top-rank ${i===0?'gold':i===1?'silver':i===2?'bronze':'normal'}`}>
+                  {i + 1}
+                </div>
+                <div class="top-img">
+                  <img src={a.image} alt={a.title} loading="lazy" />
+                </div>
+                <div class="top-info">
+                  <div class="top-title">{a.title}</div>
+                  <div class="top-sub">{a.type} · {a.episodes || '?'} Ep</div>
+                </div>
+                {a.score && <div class="top-score">⭐ {a.score}</div>}
+              </a>
+            ))}
+          </div>
+        </div>
+
+        <!-- Schedule Widget -->
+        <div class="sidebar-widget">
+          <div class="widget-header">
+            <span class="section-title" style="font-size:14px;">Jadwal Tayang</span>
+            <span class="section-subtitle">放映スケジュール</span>
+          </div>
+          <div class="schedule-days" id="scheduleDays">
+            {['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map((day, i) => (
+              <button
+                class={`sched-btn ${new Date().getDay() === (i+1) % 7 ? 'active' : ''}`}
+                onclick={`schedDay(this, ${i})`}
+              >
+                {day}
+              </button>
+            ))}
+          </div>
+          <div class="schedule-list" id="scheduleList">
+            {todaySchedule.length > 0 ? (
+              todaySchedule.slice(0, 8).map(a => (
+                <div class="sched-item">
+                  <img src={a.image} alt={a.title} class="sched-item-img" loading="lazy" onerror="this.style.display='none'" />
+                  <div class="sched-item-info">
+                    <p class="sched-item-title">{a.title}</p>
+                    <p class="sched-item-meta">
+                      {a.broadcast || ''}{a.episodes ? ` · ${a.episodes} Ep` : ''}
+                    </p>
+                  </div>
+                  {a.score && <span class="sched-item-score">⭐ {Number(a.score).toFixed(1)}</span>}
+                </div>
+              ))
+            ) : (
+              <div class="empty-state" style="padding:20px;">
+                <span style="font-size:24px;">📅</span>
+                <p style="font-size:12px;">Memuat jadwal...</p>
+              </div>
+            )}
+            <a href="/schedule" class="sched-more-link">Lihat Semua Jadwal →</a>
+          </div>
+        </div>
+
+        <!-- Genre Cloud -->
+        <div class="sidebar-widget">
+          <div class="widget-header">
+            <span class="section-title" style="font-size:14px;">Genre</span>
+            <span class="section-subtitle">ジャンル</span>
+          </div>
+          <div class="genre-cloud">
+            {['Action','Adventure','Comedy','Drama','Fantasy','Horror','Isekai',
+              'Mecha','Mystery','Psychological','Romance','Sci-Fi',
+              'Seinen','Shoujo','Shounen','Slice of Life','Sports',
+              'Supernatural','Thriller','Ecchi'].map(g => (
+              <a href={`/genre/${g.toLowerCase().replace(/ /g,'-')}`} class="gc-tag">{g}</a>
+            ))}
+          </div>
+        </div>
+
+      </aside>
+    </div>
+  </div>
+
+</BaseLayout>
+
+<script>
+  function scrollTrack(id, dir) {
+    const el = document.getElementById(id);
+    if (el) el.scrollBy({ left: dir * 540, behavior: 'smooth' });
+  }
+
+  async function filterByGenre(genre, btn) {
+    document.querySelectorAll('.genre-pill').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+
+    if (genre === 'semua') {
+      location.reload();
+      return;
+    }
+
+    const grid = document.getElementById('latestGrid');
+    grid.innerHTML = '<div class="loading-box"><div class="spinner"></div><span class="loading-jp">読み込み中...</span></div>';
+
+    try {
+      const res  = await fetch(`https://www.sankavollerei.com/anime/oploverz/genre/${genre}`);
+      const json = await res.json();
+      const list = json.animes || json.data || json.anime || json.result || [];
+
+      if (!list.length) {
+        grid.innerHTML = '<div class="empty-state"><span class="emoji">🔍</span><h3>Tidak ada anime</h3></div>';
+        return;
+      }
+
+      grid.innerHTML = list.slice(0, 12).map(a => `
+        <a href="/anime/${a.slug || a.animeId || a.id}" class="anime-card">
+          <div class="card-thumb">
+            <img src="${a.poster || a.image || a.thumb || ''}" alt="${a.title || ''}" loading="lazy" />
+            <div class="card-overlay"><div class="play-circle">▶</div></div>
+            <div class="card-top-badges"><span class="badge badge-sub">Sub</span></div>
+            ${a.score ? `<div class="card-score">⭐ ${a.score}</div>` : ''}
+          </div>
+          <div class="card-body">
+            <h3 class="card-title">${a.title || a.name || ''}</h3>
+            <div class="card-meta">
+              <span class="card-meta-text">${a.type || 'TV'}</span>
+              ${a.episodes ? `<span class="card-dot"></span><span class="card-ep">${a.episodes} Ep</span>` : ''}
+            </div>
+          </div>
+        </a>
+      `).join('');
+    } catch {
+      grid.innerHTML = '<div class="empty-state"><span class="emoji">❌</span><h3>Gagal memuat data</h3></div>';
+    }
+  }
+
+  function schedDay(btn, idx) {
+    document.querySelectorAll('.sched-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    const list = document.getElementById('scheduleList');
+    list.innerHTML = '<div class="empty-state" style="padding:20px;"><span style="font-size:24px;">📅</span><p style="font-size:12px;">Jadwal hari ini</p></div>';
+  }
+</script>
+
+<style>
+/* Home Grid */
+.home-grid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 32px;
+  padding: 40px 0;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .home-grid { grid-template-columns: 1fr; }
+  .home-sidebar { order: -1; }
+}
+
+/* Hero Fallback */
+.hero-fallback {
+  min-height: 60vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at center, rgba(230,57,70,0.08) 0%, transparent 70%);
+}
+
+.hf-inner { text-align: center; padding: 60px 20px; }
+.hf-logo {
+  font-family: var(--font-jp);
+  font-size: 80px;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--red), var(--pink), var(--neon-blue));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 16px;
+}
+.hf-inner h1 { font-size: 28px; margin-bottom: 8px; }
+.hf-inner p { color: var(--text-muted); font-family: var(--font-jp); font-weight: 300; margin-bottom: 28px; }
+.hf-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+
+/* Home Banner */
+.home-banner {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, #0d0a1e, #16102e);
+  border: 1px solid var(--border);
+  padding: 40px 48px;
+  margin: 40px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.hb-bg {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 20% 50%, rgba(230,57,70,0.12) 0%, transparent 50%),
+              radial-gradient(circle at 80% 50%, rgba(180,74,255,0.12) 0%, transparent 50%);
+  pointer-events: none;
+}
+
+.hb-wm { font-size: 180px; bottom: -40px; right: 180px; opacity: 0.025; }
+
+.hb-title {
+  font-family: var(--font-jp);
+  font-size: 22px;
+  font-weight: 900;
+  background: linear-gradient(135deg, var(--text-white), var(--text-muted));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  margin-bottom: 8px;
+}
+
+.hb-desc {
+  font-family: var(--font-jp);
+  font-size: 13px;
+  font-weight: 300;
+  color: var(--text-muted);
+}
+
+.hb-actions { display: flex; gap: 12px; flex-wrap: wrap; flex-shrink: 0; }
+
+/* H-Card */
+.hcard {
+  flex-shrink: 0;
+  width: 150px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  cursor: pointer;
+  transition: var(--t);
+  text-decoration: none;
+  color: inherit;
+  display: block;
+}
+
+.hcard:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-accent);
+  box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+}
+
+.hcard-thumb {
+  position: relative;
+  aspect-ratio: 2/3;
+  overflow: hidden;
+}
+
+.hcard-thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.hcard-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  opacity: 0;
+  transition: var(--t);
+}
+
+.hcard:hover .hcard-overlay { opacity: 1; }
+
+.hcard-badge {
+  position: absolute;
+  top: 8px; left: 8px;
+}
+
+.hcard-body { padding: 10px; }
+
+.hcard-title {
+  font-family: var(--font-jp);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-white);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+
+.hcard-meta { font-size: 10px; color: var(--text-dim); font-weight: 600; }
+
+/* Sidebar Widgets */
+.home-sidebar { display: flex; flex-direction: column; gap: 24px; }
+
+.sidebar-widget {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+
+.widget-header {
+  padding: 16px 18px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+/* Top List */
+.top-list { padding: 8px 0; }
+
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: background var(--t);
+  text-decoration: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.top-row:last-child { border-bottom: none; }
+.top-row:hover { background: rgba(255,255,255,0.03); }
+
+.top-rank {
+  font-family: var(--font-tech);
+  font-size: 16px;
+  font-weight: 700;
+  min-width: 24px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.top-rank.gold   { color: var(--gold); }
+.top-rank.silver { color: #c0c0c0; }
+.top-rank.bronze { color: #cd7f32; }
+.top-rank.normal { color: var(--text-dim); }
+
+.top-img {
+  width: 40px; height: 56px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+}
+
+.top-img img { width: 100%; height: 100%; object-fit: cover; }
+
+.top-info { flex: 1; min-width: 0; }
+
+.top-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-white);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 3px;
+}
+
+.top-sub { font-size: 10px; color: var(--text-dim); font-weight: 600; }
+
+.top-score {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Schedule */
+.schedule-days {
+  display: flex;
+  border-bottom: 1px solid var(--border);
+}
+
+.sched-btn {
+  flex: 1;
+  padding: 10px 4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  border-right: 1px solid var(--border);
+  cursor: pointer;
+  transition: var(--t);
+}
+
+.sched-btn:last-child { border-right: none; }
+.sched-btn:hover { color: var(--text-muted); background: rgba(255,255,255,0.03); }
+.sched-btn.active { color: var(--red); background: rgba(230,57,70,0.07); }
+
+.schedule-list { min-height: 80px; }
+
+.sched-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  transition: background 0.15s;
+}
+.sched-item:hover { background: rgba(255,255,255,0.03); }
+.sched-item-img { width: 36px; height: 50px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+.sched-item-info { flex: 1; min-width: 0; }
+.sched-item-title { font-size: 11px; font-weight: 700; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-bottom: 2px; }
+.sched-item-meta  { font-size: 10px; color: var(--text-dim); }
+.sched-item-score { font-size: 10px; font-weight: 700; color: #ffd700; white-space: nowrap; }
+.sched-more-link  {
+  display: block; text-align: center; padding: 10px;
+  font-size: 11px; font-weight: 700; color: var(--red);
+  text-decoration: none; border-top: 1px solid rgba(255,255,255,0.05);
+  transition: background 0.15s;
+}
+.sched-more-link:hover { background: rgba(230,57,70,0.08); }
+
+/* Genre Cloud */
+.genre-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px;
+}
+
+.gc-tag {
+  padding: 5px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: var(--t);
+  text-decoration: none;
+}
+
+.gc-tag:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+</style>

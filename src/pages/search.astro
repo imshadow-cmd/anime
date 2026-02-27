@@ -1,0 +1,125 @@
+---
+export const prerender = false;
+// src/pages/search.astro
+import BaseLayout from '../layouts/BaseLayout.astro';
+import AnimeCard from '../components/AnimeCard.astro';
+import { searchAnime } from '../lib/api.js';
+
+const q     = Astro.url.searchParams.get('q') || '';
+const page  = Math.max(1, parseInt(Astro.url.searchParams.get('page') || '1'));
+
+let data = { list: [], pagination: {}, query: q };
+if (q) {
+  try { data = await searchAnime(q, page); } catch {}
+}
+
+const { list, pagination } = data;
+const prevPage = page > 1 ? page - 1 : null;
+const nextPage = page < (pagination.totalPages || 1) ? page + 1 : null;
+---
+
+<BaseLayout title={q ? `Hasil "${q}"` : 'Pencarian'}>
+
+  <div class="page-hero search-hero">
+    <div class="ph-bg"></div>
+    <div class="container ph-content">
+      <h1 class="ph-title" style="font-family:var(--font-display);font-size:clamp(22px,4vw,40px);letter-spacing:2px;">
+        {q ? `Hasil untuk "${q}"` : 'Cari Anime'}
+      </h1>
+      {q && list.length > 0 && (
+        <p class="ph-desc">{list.length} anime ditemukan</p>
+      )}
+    </div>
+  </div>
+
+  <!-- Big Search Bar -->
+  <div class="container" style="padding-top:32px;">
+    <div class="big-search">
+      <input
+        type="text"
+        id="bigSearchInput"
+        value={q}
+        placeholder="Ketik nama anime lalu tekan Enter..."
+        onkeydown="if(event.key==='Enter'){window.location.href='/search?q='+encodeURIComponent(this.value)}"
+        autofocus={!q}
+      />
+      <button class="btn btn-primary btn-md" onclick="window.location.href='/search?q='+encodeURIComponent(document.getElementById('bigSearchInput').value)">
+        🔍 Cari
+      </button>
+    </div>
+  </div>
+
+  <div class="container" style="padding-bottom:80px;">
+    {!q && (
+      <div class="empty-state" style="padding:80px 0;">
+        <span class="emoji">🔍</span>
+        <h3>Cari anime favoritmu</h3>
+        <p>Masukkan judul anime di atas</p>
+      </div>
+    )}
+
+    {q && list.length === 0 && (
+      <div class="empty-state" style="padding:80px 0;">
+        <span class="emoji">😢</span>
+        <h3>Tidak ditemukan hasil untuk "{q}"</h3>
+        <p>Coba kata kunci yang berbeda</p>
+      </div>
+    )}
+
+    {list.length > 0 && (
+      <>
+        <div class="anime-grid fade-up" style="margin-top:32px;">
+          {list.map(a => <AnimeCard anime={a} />)}
+        </div>
+
+        <div class="page-nav">
+          {prevPage
+            ? <a href={`/search?q=${encodeURIComponent(q)}&page=${prevPage}`} class="btn btn-md btn-ghost">‹ Sebelumnya</a>
+            : <button class="btn btn-md btn-outline" disabled>‹ Sebelumnya</button>
+          }
+          <div class="page-info">Hal {page}</div>
+          {nextPage
+            ? <a href={`/search?q=${encodeURIComponent(q)}&page=${nextPage}`} class="btn btn-md btn-primary">Berikutnya ›</a>
+            : <button class="btn btn-md btn-outline" disabled>Berikutnya ›</button>
+          }
+        </div>
+      </>
+    )}
+  </div>
+
+</BaseLayout>
+
+<style>
+.page-hero { position: relative; min-height: 200px; display: flex; align-items: flex-end; overflow: hidden; }
+.ph-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 0%, rgba(230,57,70,0.08) 0%, transparent 60%); }
+.ph-bg::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 80px; background: linear-gradient(to top, var(--bg-void), transparent); }
+.ph-content { position: relative; z-index: 1; padding-top: 80px; padding-bottom: 40px; }
+.ph-desc { font-size: 14px; color: var(--text-muted); margin-top: 8px; font-family: var(--font-jp); font-weight: 300; }
+
+.big-search {
+  display: flex;
+  gap: 12px;
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.big-search input {
+  flex: 1;
+  background: var(--bg-card);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius-lg);
+  padding: 14px 20px;
+  font-family: var(--font-jp);
+  font-size: 16px;
+  color: var(--text-white);
+  outline: none;
+  transition: var(--t);
+}
+
+.big-search input:focus {
+  border-color: var(--red);
+  box-shadow: 0 0 0 2px rgba(230,57,70,0.15);
+}
+
+.big-search input::placeholder { color: var(--text-dim); }
+</style>

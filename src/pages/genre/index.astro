@@ -1,0 +1,96 @@
+---
+export const prerender = false;
+// src/pages/genre/index.astro
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { getGenres, DEFAULT_GENRES } from '../../lib/api.js';
+
+let genres = DEFAULT_GENRES;
+try {
+  const g = await getGenres();
+  if (g.length) genres = g;
+} catch {}
+
+const emojiMap = {
+  action:'⚔️', adventure:'🗺️', comedy:'😂', drama:'🎭', fantasy:'🧙',
+  horror:'👻', isekai:'🌀', mecha:'🤖', mystery:'🔍', psychological:'🧠',
+  romance:'💕', 'sci-fi':'🚀', seinen:'🍶', shoujo:'🌷', shounen:'💪',
+  'slice of life':'🌸', sports:'⚽', supernatural:'✨', thriller:'😱',
+  ecchi:'🔞', music:'🎵', school:'🏫', military:'💂', police:'👮',
+  historical:'⛩️', magic:'🪄', harem:'💝', parody:'🎪',
+};
+
+function getEmoji(genre) {
+  return emojiMap[genre.toLowerCase()] || '🎌';
+}
+---
+
+<BaseLayout title="Daftar Genre" description="Browse anime berdasarkan genre — AnimEku">
+
+  <div class="page-hero">
+    <div class="ph-bg"></div>
+    <div class="container ph-content">
+      <h1 class="ph-title">Browse Genre</h1>
+      <p class="ph-sub">ジャンル一覧</p>
+      <p class="ph-desc">Temukan anime sesuai selera Anda</p>
+    </div>
+  </div>
+
+  <div class="container" style="padding-bottom:80px;">
+    <div class="genre-showcase">
+      {genres.map(g => {
+        const slug  = g.toLowerCase().replace(/ /g, '-');
+        const emoji = getEmoji(g);
+        return (
+          <a href={`/genre/${slug}`} class="genre-showcase-card">
+            <span class="gsc-emoji">{emoji}</span>
+            <span class="gsc-name">{g}</span>
+          </a>
+        );
+      })}
+    </div>
+  </div>
+
+</BaseLayout>
+
+<style>
+.page-hero { position: relative; min-height: 220px; display: flex; align-items: flex-end; overflow: hidden; }
+.ph-bg { position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(180,74,255,0.1) 0%, transparent 60%); }
+.ph-bg::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 80px; background: linear-gradient(to top, var(--bg-void), transparent); }
+.ph-content { position: relative; z-index: 1; padding-top: 80px; padding-bottom: 40px; }
+.ph-title { font-family: var(--font-display); font-size: clamp(28px,5vw,48px); letter-spacing: 3px; margin-bottom: 4px; }
+.ph-sub { font-family: var(--font-jp); font-size: 14px; font-weight: 300; color: var(--text-dim); letter-spacing: 6px; margin-bottom: 10px; }
+.ph-desc { font-family: var(--font-jp); font-size: 13px; color: var(--text-muted); }
+
+.genre-showcase {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 14px;
+  padding: 40px 0;
+}
+
+.genre-showcase-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 16px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  text-decoration: none;
+  color: var(--text-muted);
+  transition: var(--t);
+  text-align: center;
+}
+
+.genre-showcase-card:hover {
+  background: var(--bg-surface);
+  border-color: var(--border-accent);
+  color: var(--text-white);
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+}
+
+.gsc-emoji { font-size: 28px; line-height: 1; }
+.gsc-name { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; }
+</style>

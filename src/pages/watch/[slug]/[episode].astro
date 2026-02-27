@@ -1,0 +1,44 @@
+---
+export const prerender = false;
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import VideoPlayer from '../../../components/VideoPlayer.astro';
+import { getAnimeDetail, normalizeEpisode } from '../../../lib/api.js';
+
+const { slug, episode: epSlug } = Astro.params;
+
+let anime     = null;
+let episodes  = [];
+let epIndex   = 0;
+let currentEp = null;
+
+try {
+  const result = await getAnimeDetail(slug);
+  anime    = result.anime;
+  episodes = result.episodes;
+
+  // Cari episode yang cocok berdasarkan slug
+  epIndex = episodes.findIndex(ep => ep.slug === epSlug);
+  if (epIndex === -1) epIndex = 0;
+  currentEp = episodes[epIndex] || episodes[0];
+
+} catch (e) {
+  console.error('Watch page error:', e);
+}
+
+if (!anime || !currentEp) {
+  return Astro.redirect('/404');
+}
+---
+
+<BaseLayout
+  title={`${anime.title} Episode ${currentEp.number}`}
+  description={`Nonton ${anime.title} Episode ${currentEp.number} subtitle Indonesia`}
+  image={anime.image}
+>
+  <VideoPlayer
+    anime={anime}
+    episode={currentEp}
+    episodes={episodes}
+    episodeIndex={epIndex}
+  />
+</BaseLayout>

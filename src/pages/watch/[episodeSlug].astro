@@ -1,0 +1,77 @@
+---
+// Route: /watch/{chapterUrlId} — langsung ke episode tanpa animeSlug
+// Kompatibel dengan link dari episode list
+export const prerender = false;
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const { episodeSlug } = Astro.params;
+
+// Fetch langsung via proxy
+let videoData = null;
+let streams   = [];
+let reso      = [];
+
+try {
+  const res = await fetch(new URL(`/api/episode/${episodeSlug}`, Astro.url).toString());
+  if (res.ok) {
+    const json = await res.json();
+    streams     = json.streams || [];
+    reso        = json.reso    || [];
+    videoData   = json;
+  }
+} catch (e) {
+  console.error('Watch direct error:', e);
+}
+
+const firstStream = streams[0]?.url || '';
+---
+
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Nonton Episode — AnimEku</title>
+    <link rel="stylesheet" href="/styles/global.css" />
+  </head>
+  <body style="background:#0a0a12;color:#fff;font-family:sans-serif;margin:0;">
+    <nav style="padding:12px 24px;background:#111;display:flex;align-items:center;gap:12px;">
+      <a href="javascript:history.back()" style="color:#e63946;text-decoration:none;font-weight:bold;">← Kembali</a>
+      <span style="color:#555;">/ Episode</span>
+    </nav>
+
+    <main style="max-width:900px;margin:24px auto;padding:0 16px;">
+      <div style="aspect-ratio:16/9;background:#111;border-radius:12px;overflow:hidden;margin-bottom:16px;">
+        {firstStream ? (
+          <video controls autoplay style="width:100%;height:100%;">
+            <source src={firstStream} type="video/mp4" />
+            Browser tidak mendukung video ini.
+          </video>
+        ) : (
+          <div style="display:flex;align-items:center;justify-content:center;height:100%;color:#555;">
+            Video tidak tersedia
+          </div>
+        )}
+      </div>
+
+      {reso.length > 0 && (
+        <div style="background:#111;border-radius:8px;padding:16px;margin-bottom:12px;">
+          <p style="color:#888;font-size:12px;margin-bottom:8px;">Pilih Resolusi:</p>
+          <div id="resoButtons" style="display:flex;gap:8px;flex-wrap:wrap;">
+            {streams.map((s, i) => (
+              <button
+                onclick={`document.querySelector('video source').src='${s.url}';document.querySelector('video').load();`}
+                style={`padding:6px 14px;border-radius:6px;border:none;cursor:pointer;font-weight:bold;font-size:12px;background:${i===0?'#e63946':'#222'};color:#fff;`}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <p style="color:#555;font-size:11px;text-align:center;">
+        ID: {episodeSlug} · Jika buffering, coba turunkan resolusi
+      </p>
+    </main>
+  </body>
+</html>

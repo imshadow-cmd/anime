@@ -1,0 +1,420 @@
+---
+// src/components/HeroSpotlight.astro
+const { animes = [] } = Astro.props;
+const featured = animes.slice(0, 7);
+---
+
+<section class="hero-spotlight" id="heroSpotlight">
+  <!-- Background layers -->
+  <div class="hero-bg" id="heroBg"></div>
+  <div class="hero-overlay"></div>
+  <div class="hero-scan-lines"></div>
+
+  <!-- JP Watermark -->
+  <div class="jp-watermark hero-watermark">新</div>
+
+  <!-- Content -->
+  <div class="hero-content container" id="heroContent">
+    <div class="hero-badge" id="heroBadge">
+      <span class="badge-dot"></span>
+      <span>Sedang Trending</span>
+    </div>
+    <h1 class="hero-title" id="heroTitle">Memuat...</h1>
+    <div class="hero-meta" id="heroMeta"></div>
+    <p class="hero-synopsis" id="heroSynopsis"></p>
+    <div class="hero-tags" id="heroTags"></div>
+    <div class="hero-actions">
+      <a class="btn btn-primary btn-lg hero-watch-btn" id="heroWatchBtn" href="#">
+        ▶ Tonton Sekarang
+      </a>
+      <a class="btn btn-ghost btn-lg" id="heroDetailBtn" href="#">
+        ℹ Detail
+      </a>
+    </div>
+  </div>
+
+  <!-- Thumbnail strip (right side) -->
+  <div class="hero-strip" id="heroStrip">
+    {featured.map((anime, i) => (
+      <div
+        class={`strip-item ${i === 0 ? 'active' : ''}`}
+        data-idx={i}
+        data-slug={anime.slug}
+      >
+        <img src={anime.image} alt={anime.title} loading={i === 0 ? 'eager' : 'lazy'} />
+        <div class="strip-overlay"></div>
+        <div class="strip-ep">{anime.latestEp ? `Ep ${anime.latestEp}` : anime.type}</div>
+      </div>
+    ))}
+  </div>
+
+  <!-- Dots nav -->
+  <div class="hero-dots" id="heroDots">
+    {featured.map((_, i) => (
+      <button class={`hero-dot ${i === 0 ? 'active' : ''}`} data-idx={i} aria-label={`Slide ${i+1}`}></button>
+    ))}
+  </div>
+
+  <!-- Progress bar -->
+  <div class="hero-progress">
+    <div class="hero-progress-bar" id="heroProgressBar"></div>
+  </div>
+</section>
+
+<script define:vars={{ featured }}>
+  let idx = 0;
+  let timer = null;
+  const INTERVAL = 7000;
+
+  const heroBg      = document.getElementById('heroBg');
+  const heroTitle   = document.getElementById('heroTitle');
+  const heroMeta    = document.getElementById('heroMeta');
+  const heroSynopsis = document.getElementById('heroSynopsis');
+  const heroTags    = document.getElementById('heroTags');
+  const heroWatchBtn = document.getElementById('heroWatchBtn');
+  const heroDetailBtn = document.getElementById('heroDetailBtn');
+  const heroDots    = document.getElementById('heroDots');
+  const heroStrip   = document.getElementById('heroStrip');
+  const progressBar = document.getElementById('heroProgressBar');
+
+  function setSlide(i, fromUser = false) {
+    if (!featured.length) return;
+    idx = (i + featured.length) % featured.length;
+    const a = featured[idx];
+
+    // BG
+    heroBg.style.backgroundImage = `url('${a.image}')`;
+
+    // Text
+    heroTitle.textContent = a.title;
+    heroSynopsis.textContent = a.synopsis?.slice(0, 200) + (a.synopsis?.length > 200 ? '…' : '') || 'Nikmati anime berkualitas tinggi.';
+
+    // Meta
+    const status = a.status ? (a.status.toLowerCase().includes('ongoing') ? '<span class="hero-meta-badge ongoing">🟢 Ongoing</span>' : '<span class="hero-meta-badge complete">🔵 Complete</span>') : '';
+    heroMeta.innerHTML = `
+      ${a.score ? `<span class="hero-score">⭐ ${a.score}</span>` : ''}
+      <span class="hero-meta-item">📺 ${a.type || 'TV'}</span>
+      <span class="hero-meta-item">🎬 ${a.episodes || '?'} Ep</span>
+      ${a.year ? `<span class="hero-meta-item">📅 ${a.year}</span>` : ''}
+      ${status}
+    `;
+
+    // Tags
+    const genres = Array.isArray(a.genres) ? a.genres.slice(0, 4) : [];
+    heroTags.innerHTML = genres.map(g => {
+      const name = typeof g === 'object' ? g.name : g;
+      return `<span class="hero-tag">${name}</span>`;
+    }).join('');
+
+    // Buttons
+    heroWatchBtn.href = `/watch/${a.slug}`;
+    heroDetailBtn.href = `/anime/${a.slug}`;
+
+    // Dots
+    document.querySelectorAll('.hero-dot').forEach((d, di) => d.classList.toggle('active', di === idx));
+
+    // Strip
+    document.querySelectorAll('.strip-item').forEach((el, si) => el.classList.toggle('active', si === idx));
+
+    // Restart progress
+    restartProgress();
+    if (!fromUser) restartTimer();
+  }
+
+  function restartProgress() {
+    progressBar.style.transition = 'none';
+    progressBar.style.width = '0%';
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        progressBar.style.transition = `width ${INTERVAL}ms linear`;
+        progressBar.style.width = '100%';
+      });
+    });
+  }
+
+  function restartTimer() {
+    clearInterval(timer);
+    timer = setInterval(() => setSlide(idx + 1), INTERVAL);
+  }
+
+  // Dot clicks
+  heroDots?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-idx]');
+    if (!btn) return;
+    setSlide(parseInt(btn.dataset.idx), true);
+    restartTimer();
+  });
+
+  // Strip clicks
+  heroStrip?.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-idx]');
+    if (!item) return;
+    setSlide(parseInt(item.dataset.idx), true);
+    restartTimer();
+  });
+
+  // Init
+  if (featured.length) {
+    setSlide(0);
+    restartTimer();
+  }
+</script>
+
+<style is:global>
+.hero-spotlight {
+  position: relative;
+  height: 100vh;
+  min-height: 600px;
+  max-height: 900px;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+}
+
+.hero-bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center 20%;
+  filter: brightness(0.3) saturate(1.3);
+  transition: background-image 0.8s ease;
+  transform: scale(1.05);
+}
+
+.hero-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(to right, rgba(4,4,10,0.96) 0%, rgba(4,4,10,0.7) 45%, rgba(4,4,10,0.2) 75%, transparent 100%),
+    linear-gradient(to top, rgba(4,4,10,1) 0%, rgba(4,4,10,0.85) 15%, transparent 55%);
+}
+
+.hero-scan-lines {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.hero-watermark {
+  font-size: 500px;
+  top: -100px;
+  right: -50px;
+  opacity: 0.018;
+}
+
+.hero-content {
+  position: relative;
+  z-index: 10;
+  padding-bottom: 100px;
+  max-width: 620px;
+}
+
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(230,57,70,0.12);
+  border: 1px solid rgba(230,57,70,0.35);
+  border-radius: 20px;
+  padding: 5px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #ff6b6b;
+  margin-bottom: 20px;
+}
+
+.badge-dot {
+  width: 6px; height: 6px;
+  background: var(--red);
+  border-radius: 50%;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(1.3); }
+}
+
+.hero-title {
+  font-family: var(--font-jp);
+  font-size: clamp(26px, 4vw, 56px);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.5px;
+  margin-bottom: 16px;
+  text-shadow: 0 2px 20px rgba(0,0,0,0.5);
+}
+
+.hero-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.hero-score {
+  font-family: var(--font-tech);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.hero-meta-item {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.hero-meta-badge {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+.hero-meta-badge.ongoing { color: var(--neon-green); }
+.hero-meta-badge.complete { color: var(--neon-blue); }
+
+.hero-synopsis {
+  font-family: var(--font-jp);
+  font-size: 14px;
+  font-weight: 300;
+  color: var(--text-muted);
+  line-height: 1.9;
+  margin-bottom: 16px;
+  max-width: 520px;
+}
+
+.hero-tags {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 28px;
+}
+
+.hero-tag {
+  padding: 4px 12px;
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+}
+
+.hero-actions { display: flex; gap: 12px; flex-wrap: wrap; }
+
+.hero-watch-btn { position: relative; overflow: hidden; }
+.hero-watch-btn::after {
+  content: '';
+  position: absolute;
+  top: -50%; left: -100%;
+  width: 60%; height: 200%;
+  background: rgba(255,255,255,0.15);
+  transform: skewX(-20deg);
+  transition: left 0.5s ease;
+}
+.hero-watch-btn:hover::after { left: 150%; }
+
+/* Strip */
+.hero-strip {
+  position: absolute;
+  right: 40px;
+  bottom: 100px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 10;
+}
+
+.strip-item {
+  width: 80px;
+  height: 106px;
+  border-radius: 10px;
+  overflow: hidden;
+  cursor: pointer;
+  position: relative;
+  border: 2px solid transparent;
+  transition: var(--t);
+  opacity: 0.5;
+  flex-shrink: 0;
+}
+
+.strip-item:hover { opacity: 0.8; }
+.strip-item.active { border-color: var(--red); opacity: 1; box-shadow: 0 0 20px rgba(230,57,70,0.4); }
+
+.strip-item img { width: 100%; height: 100%; object-fit: cover; }
+
+.strip-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to top, rgba(0,0,0,0.6) 0%, transparent 50%);
+}
+
+.strip-ep {
+  position: absolute;
+  bottom: 6px; left: 0; right: 0;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: white;
+  letter-spacing: 0.5px;
+}
+
+/* Dots */
+.hero-dots {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 10;
+}
+
+.hero-dot {
+  width: 8px; height: 8px;
+  background: rgba(255,255,255,0.2);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: var(--t);
+  padding: 0;
+}
+
+.hero-dot.active {
+  background: var(--red);
+  width: 28px;
+}
+
+/* Progress */
+.hero-progress {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  height: 2px;
+  background: rgba(255,255,255,0.05);
+  z-index: 20;
+}
+
+.hero-progress-bar {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, var(--red), var(--pink));
+}
+
+@media (max-width: 768px) {
+  .hero-strip { display: none; }
+  .hero-content { padding-bottom: 80px; }
+  .hero-dots { bottom: 24px; }
+}
+</style>
